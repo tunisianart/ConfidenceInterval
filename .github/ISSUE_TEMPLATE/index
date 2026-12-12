@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catalyst Ledger</title>
+<style>
+:root{--ink:#12303a;--paper:#f5f7f6;--rule:#c9d3d3;--mute:#5d7078;--ok:#1e7f5c;--bad:#b3402f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:880px;margin:0 auto;padding:40px 20px 80px}
+h1{font:600 2.4rem/1.1 Georgia,serif;margin:0 0 6px}
+h2{font:600 1.25rem Georgia,serif;margin:40px 0 10px}
+.sub{color:var(--mute);margin:0 0 28px}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;color:var(--mute)}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.wrap{overflow-x:auto}
+.Correct{color:var(--ok);font-weight:600}.Incorrect{color:var(--bad);font-weight:600}.Void,.Open{color:var(--mute)}
+details{border-bottom:1px solid var(--rule);padding:10px 0}
+summary{cursor:pointer;display:flex;gap:14px;flex-wrap:wrap;align-items:baseline}
+summary b{min-width:64px}
+.d{padding:10px 0 0 78px;color:var(--ink)}
+.d p{margin:4px 0}.d small{color:var(--mute);word-break:break-all}
+a{color:var(--ink)}
+@media(max-width:600px){.d{padding-left:0}}
+</style></head><body><main>
+<h1>Catalyst Ledger</h1>
+<p class="sub">Biotech catalyst calls, logged before the readout. Entries are append-only; <a href="ledger.csv">download CSV</a>.</p>
+<div class="wrap"><table id="stats"></table></div><p class="sub" id="bn"></p>
+<h2>Confidence vs. results</h2><div class="wrap"><table id="cal"></table></div>
+<h2>By catalyst type</h2><div class="wrap"><table id="cat"></table></div>
+<h2>Calls</h2><div id="calls"><p class="sub">Loading…</p></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct=x=>x==null?"–":(x*100).toFixed(0)+"%";
+const row=(a,h)=>"<tr>"+a.map((c,i)=>`<${h?"th":"td"}${i?' class="n"':""}>${c}</${h?"th":"td"}>`).join("")+"</tr>";
+fetch("ledger.jsonl?"+Date.now()).then(r=>r.text()).then(t=>{
+ const recs=t.split("\n").filter(Boolean).map(JSON.parse);
+ const calls=recs.filter(r=>r.kind=="new-call").map(r=>({...r,res:null,fixes:[]}));
+ const by=Object.fromEntries(calls.map(c=>[c.id,c]));
+ let eff={};
+ recs.forEach(r=>{
+  if(r.kind=="resolution"&&by[r.ref]){by[r.ref].res=r;eff[r.ref]=r.data.outcome}
+  if(r.kind=="correction"&&by[r.ref]){by[r.ref].fixes.push(r);
+   if(r.data.field=="Outcome"&&["Correct","Incorrect","Void"].includes(r.data.text))eff[r.ref]=r.data.text}
+ });
+ calls.forEach(c=>{c.out=eff[c.id]||"Open";c.p=c.data.probability/100;
+  c.scored=c.out=="Correct"||c.out=="Incorrect";c.hit=c.out=="Correct"?1:0;c.brier=c.scored?(c.p-c.hit)**2:null});
+ const live=calls.filter(c=>!c.data.backlog),bl=calls.length-live.length,sc=live.filter(c=>c.scored),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
+ $("stats").innerHTML=row(["Calls","Resolved","Open","Hit rate","Avg. confidence","Brier score"],1)+
+  row([live.length,sc.length,live.filter(c=>c.out=="Open").length,pct(avg(sc.map(c=>c.hit))),pct(avg(sc.map(c=>c.p))),
+   sc.length?avg(sc.map(c=>c.brier)).toFixed(3):"–"]);
+ const buckets=[["50–69%",.5,.7],["70–89%",.7,.9],["90–99%",.9,1]];
+ $("cal").innerHTML=row(["Stated confidence","Resolved","Avg. stated","Actual hit rate"],1)+
+  buckets.map(([n,lo,hi])=>{const s=sc.filter(c=>c.p>=lo&&c.p<(hi==1?1.01:hi));
+   return row([n,s.length,pct(avg(s.map(c=>c.p))),pct(avg(s.map(c=>c.hit)))])}).join("");
+ const cats=[...new Set(live.map(c=>c.data.catalyst))];
+ $("cat").innerHTML=row(["Catalyst","Calls","Resolved","Hit rate"],1)+cats.map(k=>{
+  const a=live.filter(c=>c.data.catalyst==k),s=a.filter(c=>c.scored);
+  return row([esc(k),a.length,s.length,pct(avg(s.map(c=>c.hit)))])}).join("");
+ $("bn").textContent=bl?`Stats cover live entries only. ${bl} backlog ${bl==1?"entry is":"entries are"} listed below but excluded.`:"";
+ $("calls").innerHTML=calls.length?calls.slice().reverse().map(c=>{const d=c.data,u=`https://github.com/${c.repo}/issues/`;
+  return `<details><summary><b>${esc(c.id)}</b>${d.backlog?'<span class="Void">Backlog</span>':""}<span>${esc(d.ticker)} · ${esc(d.asset)}</span><span>${esc(d.prediction)} at ${d.probability}%</span><span class="${c.out}">${c.out}</span></summary>
+  <div class="d"><p>${esc(d.company)} · ${esc(d.indication)} · ${esc(d.catalyst)} (${esc(d.catalyst_date)})</p>
+  <p><i>Success definition:</i> ${esc(d.criteria)}</p><p><i>Source:</i> ${esc(d.source)} · <i>Resolve by:</i> ${esc(d.resolve_by)}</p>
+  ${d.rationale?`<p><i>Rationale:</i> ${esc(d.rationale)}</p>`:""}
+  ${d.backlog?`<p><i>Backlog:</i> originally called ${esc(d.original_date)}${d.proof?` · <a href="${esc(d.proof)}" rel="noopener">proof</a>`:""}. Logged later, so timing is unverified.</p>`:""}
+  <p><small>Logged ${esc(c.ts)} · <a href="${u}${c.issue}">issue #${c.issue}</a> · hash ${esc(c.hash.slice(0,16))}</small></p>
+  ${c.res?`<p><i>Resolution:</i> <span class="${esc(c.res.data.outcome)}">${esc(c.res.data.outcome)}</span> · <a href="${esc(c.res.data.evidence)}" rel="noopener">evidence</a> ${esc(c.res.data.notes)}</p>`:""}
+  ${c.fixes.map(f=>`<p><i>Correction (${esc(f.ts.slice(0,10))}) to ${esc(f.data.field)}:</i> ${esc(f.data.text)} — ${esc(f.data.reason)}</p>`).join("")}
+  </div></details>`}).join(""):'<p class="sub">No calls logged yet.</p>';
+}).catch(()=>{$("calls").innerHTML='<p class="sub">Could not load the ledger.</p>'});
+</script></body></html>
