@@ -9,7 +9,7 @@ body:
   - type: dropdown
     attributes:
       label: Field corrected
-      options: [Outcome, Ticker, Company, Asset, Indication, Success definition, Resolution source, Other]
+      options: [Outcome, Company or ticker, Asset, Indication, Event type, Position, Resolution date, Notes, Other]
     validations: {required: true}
   - type: textarea
     attributes: {label: Corrected text, description: "For Outcome, write exactly Correct, Incorrect, or Void."}
