@@ -26,6 +26,7 @@ a{color:var(--ink)}
 <h1>Confidence Interval</h1>
 <p class="sub">Biotech catalyst calls, logged before the readout. Entries are append-only. <a href="ledger.csv">Download CSV</a> · <a id="log" href="#">Log an entry</a></p>
 <div class="wrap"><table id="stats"></table></div>
+<p class="sub" style="margin-top:8px;font-size:.9rem">Hit rate = Correct ÷ (Correct + Incorrect); open and void calls are excluded. In the tables below, each cell shows hit rate (number resolved). Historic calls were logged after the fact.</p>
 <h2>By event type</h2><div class="wrap"><table id="ev"></table></div>
 <h2>By position</h2><div class="wrap"><table id="sd"></table></div>
 <h2>Calls</h2><div id="calls"><p class="sub">Loading…</p></div>
@@ -47,15 +48,18 @@ fetch("ledger.jsonl?"+Date.now()).then(r=>r.ok?r.text():"").then(t=>{
    if(r.data.field=="Outcome"&&["Correct","Incorrect","Void"].includes(r.data.text))c.fix=r.data.text}});
  calls.forEach(c=>c.out=c.fix||c.res||"Open");
  const scored=a=>a.filter(c=>c.out=="Correct"||c.out=="Incorrect"),hits=a=>a.filter(c=>c.out=="Correct").length;
- const sc=scored(calls);
- $("stats").innerHTML=row(["Calls","Resolved","Open","Hit rate"],1)+
-  row([calls.length,sc.length,calls.filter(c=>c.out=="Open").length,pct(hits(calls),sc.length)]);
+ const T=c=>c.data.timing||"New";
+ const views=[c=>true,c=>T(c)=="New",c=>T(c)=="Historic"],H=["All","New","Historic"];
+ const cell=a=>{const s=scored(a);return s.length?`${pct(hits(a),s.length)} (${s.length})`:"–"};
+ $("stats").innerHTML=row([""].concat(H),1)+[["Calls",a=>a.length],["Resolved",a=>scored(a).length],
+  ["Open",a=>a.filter(c=>c.out=="Open").length],["Hit rate",a=>pct(hits(a),scored(a).length)]]
+  .map(([n,f])=>row([n].concat(views.map(v=>f(calls.filter(v)))))).join("");
  const group=(key,title,id,names)=>{const ks=names||[...new Set(calls.map(c=>c.data[key]))];
-  $(id).innerHTML=row([title,"Calls","Resolved","Hit rate"],1)+ks.map(k=>{
-   const a=calls.filter(c=>c.data[key]==k),s=scored(a);return row([esc(k),a.length,s.length,pct(hits(a),s.length)])}).join("")};
+  $(id).innerHTML=row([title].concat(H),1)+ks.map(k=>{const a=calls.filter(c=>c.data[key]==k);
+   return row([esc(k)].concat(views.map(v=>cell(a.filter(v)))))}).join("")};
  group("event","Event type","ev");group("position","Position","sd",["Long","Short"]);
  $("calls").innerHTML=calls.length?calls.slice().reverse().map(c=>{const d=c.data;
-  return `<details><summary><b>${esc(c.id)}</b><span>${esc(d.company)} · ${esc(d.asset)}</span><span>${esc(d.position)} · ${esc(d.event)}</span><span class="${c.out}">${c.out}</span></summary>
+  return `<details><summary><b>${esc(c.id)}</b>${T(c)=="Historic"?'<span class="Void">Historic</span>':""}<span>${esc(d.company)} · ${esc(d.asset)}</span><span>${esc(d.position)} · ${esc(d.event)}</span><span class="${c.out}">${c.out}</span></summary>
   <div class="d"><p>${esc(d.indication)} · resolves ${esc(d.resolution_date)}</p>
   ${d.notes?`<p><i>Notes:</i> ${esc(d.notes)}</p>`:""}
   <p><small>Logged ${esc(c.ts)} · <a href="https://github.com/${esc(c.repo)}/issues/${c.issue}">issue #${c.issue}</a> · hash ${esc(c.hash.slice(0,16))}</small></p>
