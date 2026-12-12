@@ -6,7 +6,7 @@
 :root{--ink:#12303a;--paper:#f5f7f6;--rule:#c9d3d3;--mute:#5d7078;--ok:#1e7f5c;--bad:#b3402f}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
-main{max-width:880px;margin:0 auto;padding:40px 20px 80px}
+main{max-width:980px;margin:0 auto;padding:40px 20px 80px}
 h1{font:600 2.4rem/1.1 Georgia,serif;margin:0 0 6px}
 h2{font:600 1.25rem Georgia,serif;margin:40px 0 10px}
 .sub{color:var(--mute);margin:0 0 28px}
@@ -15,6 +15,9 @@ th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);verti
 th{font-weight:600;color:var(--mute)}
 .n{text-align:right;font-variant-numeric:tabular-nums}
 .wrap{overflow-x:auto}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px}
+.gap{margin-top:22px}
+@media(max-width:760px){.pair{grid-template-columns:1fr}}
 .Correct{color:var(--ok);font-weight:600}.Incorrect{color:var(--bad);font-weight:600}.Void,.Open{color:var(--mute)}
 details{border-bottom:1px solid var(--rule);padding:10px 0}
 summary{cursor:pointer;display:flex;gap:14px;flex-wrap:wrap;align-items:baseline}
@@ -25,10 +28,17 @@ a{color:var(--ink)}
 </style></head><body><main>
 <h1>Confidence Interval</h1>
 <p class="sub">Biotech catalyst calls, logged before the readout. Entries are append-only. <a href="ledger.csv">Download CSV</a> · <a id="log" href="#">Log an entry</a></p>
+<p class="sub" style="font-size:.9rem">Counts are on the left, hit rates on the right. In the event type and position tables, counts read correct/resolved. Resolved and Open are shown as a share of all calls. Hit rate = Correct ÷ (Correct + Incorrect), so open and void calls are excluded. Historic calls were logged after the fact.</p>
+<div class="pair">
+<div><h2 style="margin-top:0">Counts</h2>
 <div class="wrap"><table id="stats"></table></div>
-<p class="sub" style="margin-top:8px;font-size:.9rem">Hit rate = Correct ÷ (Correct + Incorrect); open and void calls are excluded. In the tables below, each cell shows hit rate (number resolved). Historic calls were logged after the fact.</p>
-<h2>By event type</h2><div class="wrap"><table id="ev"></table></div>
-<h2>By position</h2><div class="wrap"><table id="sd"></table></div>
+<div class="wrap gap"><table id="ev"></table></div>
+<div class="wrap gap"><table id="sd"></table></div></div>
+<div><h2 style="margin-top:0">Hit rates</h2>
+<div class="wrap"><table id="statsP"></table></div>
+<div class="wrap gap"><table id="evP"></table></div>
+<div class="wrap gap"><table id="sdP"></table></div></div>
+</div>
 <h2>Calls</h2><div id="calls"><p class="sub">Loading…</p></div>
 </main>
 <script>
@@ -50,13 +60,16 @@ fetch("ledger.jsonl?"+Date.now()).then(r=>r.ok?r.text():"").then(t=>{
  const scored=a=>a.filter(c=>c.out=="Correct"||c.out=="Incorrect"),hits=a=>a.filter(c=>c.out=="Correct").length;
  const T=c=>c.data.timing||"New";
  const views=[c=>true,c=>T(c)=="New",c=>T(c)=="Historic"],H=["All","New","Historic"];
- const cell=a=>{const s=scored(a);return s.length?`${pct(hits(a),s.length)} (${s.length})`:"–"};
- $("stats").innerHTML=row([""].concat(H),1)+[["Calls",a=>a.length],["Resolved",a=>scored(a).length],
-  ["Open",a=>a.filter(c=>c.out=="Open").length],["Hit rate",a=>pct(hits(a),scored(a).length)]]
-  .map(([n,f])=>row([n].concat(views.map(v=>f(calls.filter(v)))))).join("");
+ const open=a=>a.filter(c=>c.out=="Open").length;
+ const cnt=a=>{const s=scored(a);return s.length?`${hits(a)}/${s.length}`:"–"};
+ const pc=a=>{const s=scored(a);return s.length?pct(hits(a),s.length):"–"};
+ const fill=(id,first,items)=>{$(id).innerHTML=row([first].concat(H),1)+
+  items.map(([n,f])=>row([n].concat(views.map(v=>f(calls.filter(v)))))).join("")};
+ fill("stats","Overall",[["Calls",a=>a.length],["Resolved",a=>scored(a).length],["Open",open],["Correct",hits]]);
+ fill("statsP","Overall",[["Calls",a=>pct(a.length,a.length)],["Resolved",a=>pct(scored(a).length,a.length)],["Open",a=>pct(open(a),a.length)],["Hit rate",pc]]);
  const group=(key,title,id,names)=>{const ks=names||[...new Set(calls.map(c=>c.data[key]))];
-  $(id).innerHTML=row([title].concat(H),1)+ks.map(k=>{const a=calls.filter(c=>c.data[key]==k);
-   return row([esc(k)].concat(views.map(v=>cell(a.filter(v)))))}).join("")};
+  fill(id,title,ks.map(k=>[esc(k),a=>cnt(a.filter(c=>c.data[key]==k))]));
+  fill(id+"P",title,ks.map(k=>[esc(k),a=>pc(a.filter(c=>c.data[key]==k))]))};
  group("event","Event type","ev");group("position","Position","sd",["Long","Short"]);
  $("calls").innerHTML=calls.length?calls.slice().reverse().map(c=>{const d=c.data;
   return `<details><summary><b>${esc(c.id)}</b>${T(c)=="Historic"?'<span class="Void">Historic</span>':""}<span>${esc(d.company)} · ${esc(d.asset)}</span><span>${esc(d.position)} · ${esc(d.event)}</span><span class="${c.out}">${c.out}</span></summary>
