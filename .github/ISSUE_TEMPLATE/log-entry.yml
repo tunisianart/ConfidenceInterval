@@ -11,6 +11,11 @@ body:
   - type: markdown
     attributes:
       value: "### New entry: fill this section. Resolution: skip it."
+  - type: dropdown
+    attributes:
+      label: Timing
+      description: "New = logged before the outcome is known. Historic = a past call you are logging after the fact."
+      options: [New, Historic]
   - type: input
     attributes: {label: Company or ticker}
   - type: input
