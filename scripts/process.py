@@ -1,4 +1,4 @@
-import os, re, json, hashlib, csv, datetime, sys
+import os, re, json, hashlib, csv, sys
 
 def out(status, msg):
     with open(os.environ.get("GITHUB_OUTPUT", "/dev/null"), "a") as f:
@@ -10,11 +10,9 @@ def canon(o):
     return json.dumps(o, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
 env = os.environ
-user, owner = env["ISSUE_USER"], env["REPO_OWNER"]
-if user.lower() != owner.lower():
+user = env["ISSUE_USER"]
+if user.lower() != env["REPO_OWNER"].lower():
     out("rejected", "Entries are only accepted from the ledger owner.")
-
-labels = env.get("ISSUE_LABELS", "").split(",")
 
 fields = {}
 for m in re.finditer(r"^### (.+?)\s*\n+(.*?)(?=^### |\Z)", env["ISSUE_BODY"] or "", re.S | re.M):
@@ -22,13 +20,12 @@ for m in re.finditer(r"^### (.+?)\s*\n+(.*?)(?=^### |\Z)", env["ISSUE_BODY"] or 
     fields[m.group(1).strip()] = "" if v in ("_No response_", "None") else v
 
 etype = fields.get("Entry type", "")
-backlog = False
-if "correction" in labels:
+if "Field corrected" in fields:
     kind = "correction"
-elif "entry" in labels and etype == "Resolution":
+elif etype == "Resolution":
     kind = "resolution"
-elif "entry" in labels and etype in ("New entry", "Backlog entry"):
-    kind, backlog = "new-call", etype == "Backlog entry"
+elif etype == "New entry":
+    kind = "new-call"
 else:
     out("rejected", "Unrecognized entry type. Use the Log an entry or Correction form.")
 
@@ -47,31 +44,14 @@ rec = {"seq": len(records) + 1, "issue": int(env["ISSUE_NUMBER"]), "repo": env["
        "user": user, "ts": env["ISSUE_CREATED"], "kind": kind}
 
 if kind == "new-call":
-    need("Ticker", "Company", "Asset", "Indication", "Catalyst type", "Predicted outcome",
-         "Probability", "Catalyst date", "Resolve by", "Success definition", "Resolution source")
-    if backlog:
-        need("Original call date")
-        try:
-            datetime.date.fromisoformat(fields["Original call date"])
-        except ValueError:
-            out("rejected", "Original call date must be formatted YYYY-MM-DD.")
+    need("Company or ticker", "Asset", "Indication", "Event type", "Position", "Resolution date")
     if "[x]" not in fields.get("Confirm", "").lower():
         out("rejected", "Confirmation box not ticked.")
-    try:
-        datetime.date.fromisoformat(fields["Resolve by"])
-    except ValueError:
-        out("rejected", "Resolve by must be a date formatted YYYY-MM-DD.")
-    rec["id"] = f"{'B' if backlog else 'C'}-{len(calls) + 1:04d}"
-    rec["data"] = {
-        "ticker": fields["Ticker"].upper(), "company": fields["Company"], "asset": fields["Asset"],
-        "indication": fields["Indication"], "catalyst": fields["Catalyst type"],
-        "prediction": fields["Predicted outcome"], "probability": int(fields["Probability"].rstrip("%")),
-        "catalyst_date": fields["Catalyst date"], "resolve_by": fields["Resolve by"],
-        "criteria": fields["Success definition"], "source": fields["Resolution source"],
-        "rationale": fields.get("Rationale", "")}
-    if backlog:
-        rec["data"].update({"backlog": True, "original_date": fields["Original call date"],
-                            "proof": fields.get("Proof of original call", "")})
+    rec["id"] = f"C-{len(calls) + 1:04d}"
+    rec["data"] = {"company": fields["Company or ticker"], "asset": fields["Asset"],
+                   "indication": fields["Indication"], "event": fields["Event type"],
+                   "position": fields["Position"], "resolution_date": fields["Resolution date"],
+                   "notes": fields.get("Notes", "")}
 else:
     need("Call ID")
     cid = fields["Call ID"].upper()
@@ -79,10 +59,12 @@ else:
         out("rejected", f"Call {cid} does not exist.")
     rec["ref"] = cid
     if kind == "resolution":
-        need("Outcome", "Evidence link")
+        need("Outcome")
+        if fields["Outcome"] not in ("Correct", "Incorrect", "Void"):
+            out("rejected", "Outcome must be Correct, Incorrect, or Void.")
         if cid in resolved:
             out("rejected", f"Call {cid} already has a resolution. Submit a Correction instead.")
-        rec["data"] = {"outcome": fields["Outcome"], "evidence": fields["Evidence link"], "notes": fields.get("Notes", "")}
+        rec["data"] = {"outcome": fields["Outcome"]}
     else:
         need("Field corrected", "Corrected text", "Reason")
         rec["data"] = {"field": fields["Field corrected"], "text": fields["Corrected text"], "reason": fields["Reason"]}
@@ -93,7 +75,6 @@ records.append(rec)
 with open("ledger.jsonl", "a") as f:
     f.write(json.dumps(rec, sort_keys=True, ensure_ascii=False) + "\n")
 
-# Regenerate CSV
 res, fix = {}, {}
 for r in records:
     if r["kind"] == "resolution":
@@ -102,14 +83,12 @@ for r in records:
         fix[r["ref"]] = r["data"]["text"]
 with open("ledger.csv", "w", newline="") as f:
     w = csv.writer(f)
-    w.writerow(["id", "ticker", "company", "asset", "catalyst", "prediction", "probability", "called_at", "resolve_by", "outcome", "brier", "type"])
+    w.writerow(["id", "company_or_ticker", "asset", "indication", "event", "position", "called_at", "resolution_date", "outcome", "notes"])
     for r in records:
-        if r["kind"] != "new-call":
-            continue
-        d, o = r["data"], fix.get(r["id"]) or res.get(r["id"], "")
-        brier = round((d["probability"] / 100 - (o == "Correct")) ** 2, 4) if o in ("Correct", "Incorrect") else ""
-        w.writerow([r["id"], d["ticker"], d["company"], d["asset"], d["catalyst"], d["prediction"],
-                    d["probability"], r["ts"], d["resolve_by"], o or "Open", brier, "Backlog" if d.get("backlog") else "Live"])
+        if r["kind"] == "new-call":
+            d = r["data"]
+            w.writerow([r["id"], d["company"], d["asset"], d["indication"], d["event"], d["position"], r["ts"],
+                        d["resolution_date"], fix.get(r["id"]) or res.get(r["id"], "Open"), d["notes"]])
 
 label = rec.get("id") or rec["ref"]
 out("accepted", f"Recorded as entry #{rec['seq']} ({label}). Hash `{rec['hash'][:12]}`. This issue is now locked.")
