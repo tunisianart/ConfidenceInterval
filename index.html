@@ -1,43 +1,55 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
 <title>Confidence Interval</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c1011'/%3E%3Cpath d='M5 16h22M5 11v10M27 11v10' stroke='%23e8b04a' stroke-width='2' fill='none'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23e8b04a'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap">
 <style>
-:root{--ink:#12303a;--paper:#f5f7f6;--rule:#c9d3d3;--mute:#5d7078;--ok:#1e7f5c;--bad:#b3402f}
+:root{--bg:#0c1011;--fg:#c9d4d2;--dim:#6f7f7c;--rule:#26302f;--acc:#e8b04a;--ok:#5fd38d;--bad:#ff6b5e;color-scheme:dark}
+@media(prefers-color-scheme:light){:root{--bg:#f4f6f6;--fg:#12303a;--dim:#5d7078;--rule:#c9d3d3;--acc:#9a6a00;--ok:#1e7f5c;--bad:#b3402f;color-scheme:light}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
-main{max-width:980px;margin:0 auto;padding:40px 20px 80px}
-h1{font:600 2.4rem/1.1 Georgia,serif;margin:0 0 6px}
-h2{font:600 1.25rem Georgia,serif;margin:40px 0 10px}
-.sub{color:var(--mute);margin:0 0 28px}
-table{width:100%;border-collapse:collapse;font-size:.95rem}
-th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
-th{font-weight:600;color:var(--mute)}
-.n{text-align:right;font-variant-numeric:tabular-nums}
-.wrap{overflow-x:auto}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px}
-.gap{margin-top:22px}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.6 "JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+main{max-width:1040px;margin:0 auto;padding:40px 20px 80px}
+h1{font-size:1.7rem;font-weight:600;margin:0 0 4px;letter-spacing:-.01em}
+.mk{color:var(--acc);margin-right:10px}
+h2{font-size:.8rem;font-weight:600;color:var(--acc);text-transform:uppercase;letter-spacing:.14em;margin:34px 0 8px}
+.sub{color:var(--dim);margin:0 0 20px}.pr{color:var(--acc)}
+.cur{display:inline-block;width:.6em;height:1em;background:var(--acc);vertical-align:-2px;margin-left:4px;animation:b 1.1s steps(1) infinite}
+@keyframes b{50%{opacity:0}}@media(prefers-reduced-motion:reduce){.cur{animation:none}}
+a{color:var(--fg);text-decoration-color:var(--dim)}a:hover{color:var(--acc)}
+.head{display:flex;gap:36px;flex-wrap:wrap;border:1px dashed var(--rule);padding:16px 20px;margin:0 0 6px}
+.head small{display:block;color:var(--dim);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase}
+.head b{font-size:2rem;font-weight:600;line-height:1.2}.head em{font-style:normal;color:var(--dim);font-size:.8rem}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th:first-child,td:first-child{width:36%}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px dashed var(--rule);vertical-align:top}
+th{color:var(--dim);font-weight:400;font-size:.72rem;letter-spacing:.1em;text-transform:uppercase}
+.n{text-align:right;white-space:nowrap}.wrap{overflow-x:auto}.gap{margin-top:22px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:32px}
 @media(max-width:760px){.pair{grid-template-columns:1fr}}
-.Correct{color:var(--ok);font-weight:600}.Incorrect{color:var(--bad);font-weight:600}.Void,.Open{color:var(--mute)}
-details{border-bottom:1px solid var(--rule);padding:10px 0}
-summary{cursor:pointer;display:flex;gap:14px;flex-wrap:wrap;align-items:baseline}
-summary b{min-width:64px}
-.d{padding:10px 0 0 78px}.d p{margin:4px 0}.d small{color:var(--mute);word-break:break-all}
-a{color:var(--ink)}
-@media(max-width:600px){.d{padding-left:0}}
+.pv{display:inline-block;min-width:4ch;text-align:right}
+.ci{display:inline-block;vertical-align:middle;position:relative;height:6px;width:36px;margin-right:6px;background:linear-gradient(var(--rule),var(--rule)) center/100% 1px no-repeat}
+.ci i{position:absolute;top:1px;height:4px;background:var(--acc);opacity:.45}
+.ci b{position:absolute;top:0;width:2px;height:6px;margin-left:-1px;background:var(--acc)}
+.tag{border:1px solid currentColor;padding:0 6px;font-size:.72rem;letter-spacing:.06em}
+.Correct{color:var(--ok)}.Incorrect{color:var(--bad)}.Void,.Open,.Hist{color:var(--dim)}
+details{border-bottom:1px dashed var(--rule);padding:9px 0}
+summary{cursor:pointer;display:flex;gap:14px;flex-wrap:wrap;align-items:baseline;list-style:none}
+summary::-webkit-details-marker{display:none}summary::before{content:"▸";color:var(--acc)}
+details[open] summary::before{content:"▾"}summary b{min-width:60px}
+.d{padding:8px 0 0 28px;color:var(--fg)}.d p{margin:4px 0}.d small{color:var(--dim);word-break:break-all}
+@media(max-width:600px){.d{padding-left:0}.ci{display:none}th:first-child,td:first-child{width:34%}}
 </style></head><body><main>
-<h1>Confidence Interval</h1>
-<p class="sub">Biotech catalyst calls, logged before the readout. Entries are append-only. <a href="ledger.csv">Download CSV</a> · <a id="log" href="#">Log an entry</a></p>
-<p class="sub" style="font-size:.9rem">Counts are on the left, hit rates on the right. In the event type and position tables, counts read correct/resolved. Resolved and Open are shown as a share of all calls. Hit rate = Correct ÷ (Correct + Incorrect), so open and void calls are excluded. Historic calls were logged after the fact.</p>
+<h1><span class="mk">├─●─┤</span>Confidence Interval</h1>
+<p class="sub"><span class="pr">$</span> biotech catalyst calls, logged before the readout · append-only · <a href="ledger.csv">csv</a> · <a id="log" href="#">log an entry</a><span class="cur"></span></p>
+<div class="head" id="hl"></div>
+<p class="sub" style="font-size:.8rem">Counts on the left, hit rates on the right. Event type and position counts read correct/resolved. Resolved and Open are shares of all calls. Hit rate = Correct ÷ (Correct + Incorrect); open and void calls are excluded. Bars show the 95% interval, so a wide bar means few resolved calls. Historic calls were logged after the fact.</p>
 <div class="pair">
 <div><h2 style="margin-top:0">Counts</h2>
-<div class="wrap"><table id="stats"></table></div>
-<div class="wrap gap"><table id="ev"></table></div>
-<div class="wrap gap"><table id="sd"></table></div></div>
+<div class="wrap"><table id="stats"></table></div><div class="wrap gap"><table id="ev"></table></div><div class="wrap gap"><table id="sd"></table></div></div>
 <div><h2 style="margin-top:0">Hit rates</h2>
-<div class="wrap"><table id="statsP"></table></div>
-<div class="wrap gap"><table id="evP"></table></div>
-<div class="wrap gap"><table id="sdP"></table></div></div>
+<div class="wrap"><table id="statsP"></table></div><div class="wrap gap"><table id="evP"></table></div><div class="wrap gap"><table id="sdP"></table></div></div>
 </div>
 <h2>Calls</h2><div id="calls"><p class="sub">Loading…</p></div>
 </main>
@@ -48,6 +60,7 @@ $("log").href=`https://github.com/${REPO}/issues/new?template=log-entry.yml`;
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pct=(a,b)=>b?Math.round(100*a/b)+"%":"–";
 const row=(a,h)=>"<tr>"+a.map((c,i)=>`<${h?"th":"td"}${i?' class="n"':""}>${c}</${h?"th":"td"}>`).join("")+"</tr>";
+const wilson=(k,n)=>{const z=1.96,p=k/n,d=1+z*z/n,c=(p+z*z/(2*n))/d,h=z*Math.sqrt(p*(1-p)/n+z*z/(4*n*n))/d;return[Math.max(0,c-h),Math.min(1,c+h)]};
 fetch("ledger.jsonl?"+Date.now()).then(r=>r.ok?r.text():"").then(t=>{
  const recs=t.split("\n").filter(Boolean).map(JSON.parse);
  const calls=recs.filter(r=>r.kind=="new-call").map(r=>({...r,fixes:[]}));
@@ -58,25 +71,28 @@ fetch("ledger.jsonl?"+Date.now()).then(r=>r.ok?r.text():"").then(t=>{
    if(r.data.field=="Outcome"&&["Correct","Incorrect","Void"].includes(r.data.text))c.fix=r.data.text}});
  calls.forEach(c=>c.out=c.fix||c.res||"Open");
  const scored=a=>a.filter(c=>c.out=="Correct"||c.out=="Incorrect"),hits=a=>a.filter(c=>c.out=="Correct").length;
- const T=c=>c.data.timing||"New";
+ const T=c=>c.data.timing||"New",open=a=>a.filter(c=>c.out=="Open").length;
  const views=[c=>true,c=>T(c)=="New",c=>T(c)=="Historic"],H=["All","New","Historic"];
- const open=a=>a.filter(c=>c.out=="Open").length;
  const cnt=a=>{const s=scored(a);return s.length?`${hits(a)}/${s.length}`:"–"};
- const pc=a=>{const s=scored(a);return s.length?pct(hits(a),s.length):"–"};
+ const hr=a=>{const n=scored(a).length;if(!n)return"–";const k=hits(a),[lo,hi]=wilson(k,n);
+  return `<span class="ci" title="95% interval ${Math.round(lo*100)}–${Math.round(hi*100)}%"><i style="left:${lo*100}%;width:${(hi-lo)*100}%"></i><b style="left:${100*k/n}%"></b></span><span class="pv">${Math.round(100*k/n)}%</span>`};
  const fill=(id,first,items)=>{$(id).innerHTML=row([first].concat(H),1)+
   items.map(([n,f])=>row([n].concat(views.map(v=>f(calls.filter(v)))))).join("")};
+ const sc=scored(calls),n=sc.length,k=hits(calls),[lo,hi]=n?wilson(k,n):[0,0];
+ $("hl").innerHTML=`<div><small>Hit rate</small><b>${pct(k,n)}</b> <em>${n?`95% interval ${Math.round(lo*100)}–${Math.round(hi*100)}%`:"no resolved calls yet"}</em></div>
+  <div><small>Resolved</small><b>${n}</b></div><div><small>Open</small><b>${open(calls)}</b></div><div><small>Total calls</small><b>${calls.length}</b></div>`;
  fill("stats","Overall",[["Calls",a=>a.length],["Resolved",a=>scored(a).length],["Open",open],["Correct",hits]]);
- fill("statsP","Overall",[["Calls",a=>pct(a.length,a.length)],["Resolved",a=>pct(scored(a).length,a.length)],["Open",a=>pct(open(a),a.length)],["Hit rate",pc]]);
+ fill("statsP","Overall",[["Calls",a=>pct(a.length,a.length)],["Resolved",a=>pct(scored(a).length,a.length)],["Open",a=>pct(open(a),a.length)],["Hit rate",hr]]);
  const group=(key,title,id,names)=>{const ks=names||[...new Set(calls.map(c=>c.data[key]))];
   fill(id,title,ks.map(k=>[esc(k),a=>cnt(a.filter(c=>c.data[key]==k))]));
-  fill(id+"P",title,ks.map(k=>[esc(k),a=>pc(a.filter(c=>c.data[key]==k))]))};
+  fill(id+"P",title,ks.map(k=>[esc(k),a=>hr(a.filter(c=>c.data[key]==k))]))};
  group("event","Event type","ev");group("position","Position","sd",["Long","Short"]);
  $("calls").innerHTML=calls.length?calls.slice().reverse().map(c=>{const d=c.data;
-  return `<details><summary><b>${esc(c.id)}</b>${T(c)=="Historic"?'<span class="Void">Historic</span>':""}<span>${esc(d.company)} · ${esc(d.asset)}</span><span>${esc(d.position)} · ${esc(d.event)}</span><span class="${c.out}">${c.out}</span></summary>
+  return `<details><summary><b>${esc(c.id)}</b>${T(c)=="Historic"?'<span class="tag Hist">HISTORIC</span>':""}<span>${esc(d.company)} · ${esc(d.asset)}</span><span>${esc(d.position)} · ${esc(d.event)}</span><span class="tag ${c.out}">${c.out.toUpperCase()}</span></summary>
   <div class="d"><p>${esc(d.indication)} · resolves ${esc(d.resolution_date)}</p>
-  ${d.notes?`<p><i>Notes:</i> ${esc(d.notes)}</p>`:""}
-  <p><small>Logged ${esc(c.ts)} · <a href="https://github.com/${esc(c.repo)}/issues/${c.issue}">issue #${c.issue}</a> · hash ${esc(c.hash.slice(0,16))}</small></p>
-  ${c.fixes.map(f=>`<p><i>Correction (${esc(f.ts.slice(0,10))}) to ${esc(f.data.field)}:</i> ${esc(f.data.text)} — ${esc(f.data.reason)}</p>`).join("")}
+  ${d.notes?`<p><span class="pr">notes:</span> ${esc(d.notes)}</p>`:""}
+  <p><small>logged ${esc(c.ts)} · <a href="https://github.com/${esc(c.repo)}/issues/${c.issue}">issue #${c.issue}</a> · hash ${esc(c.hash.slice(0,16))}</small></p>
+  ${c.fixes.map(f=>`<p><span class="pr">correction</span> (${esc(f.ts.slice(0,10))}) ${esc(f.data.field)}: ${esc(f.data.text)} — ${esc(f.data.reason)}</p>`).join("")}
   </div></details>`}).join(""):'<p class="sub">No calls logged yet.</p>';
 }).catch(()=>{$("calls").innerHTML='<p class="sub">Could not load the ledger.</p>'});
 </script></body></html>
