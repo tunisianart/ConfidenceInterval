@@ -1,3 +1,4 @@
-id,company_or_ticker,asset,indication,event,position,called_at,resolution_date,outcome,notes
-C-0001,RZLT,Ersodetug,pCHI,Phase 3 topline,Long,2026-12-12T03:07:27Z,4Q25,Incorrect,
-C-0002,RZLT,Ersodetug,pCHI,Phase 3 topline,Long,2026-12-12T03:17:51Z,4Q25,Open,Testing further
+id,company_or_ticker,asset,indication,event,position,timing,called_at,resolution_date,outcome,notes
+C-0001,RZLT,Ersodetug,pCHI,Phase 3 topline,Long,New,2026-12-12T03:07:27Z,4Q25,Incorrect,
+C-0002,RZLT,Ersodetug,pCHI,Phase 3 topline,Long,New,2026-12-12T03:17:51Z,4Q25,Open,Testing further
+C-0003,RZLT,Ersodetug,THI,Phase 3 topline,Long,New,2026-12-14T23:34:42Z,4Q26,Open,Stat sig
