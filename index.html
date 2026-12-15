@@ -41,7 +41,7 @@ details[open] summary::before{content:"▾"}summary b{min-width:60px}
 <h1><span class="mk">├─●─┤</span>Confidence Interval</h1>
 <p class="sub"><span class="pr">$</span> biotech catalyst calls, logged before the readout · append-only · <a href="ledger.csv">csv</a> · <a id="log" href="#">log an entry</a><span class="cur"></span></p>
 <div class="head" id="hl"></div>
-<p class="sub" style="font-size:.8rem">Counts on the left, hit rates on the right. Event type and position counts read correct/resolved. Resolved and Open are shares of all calls. Hit rate = Correct ÷ (Correct + Incorrect); open and void calls are excluded. Hit rates above 50% are green and below 50% are orange; the interval in the headline shows how much a small sample can swing. Historic calls were logged after the fact.</p>
+<p class="sub" style="font-size:.8rem">Counts on the left, hit rates on the right. Event type and position counts read correct/resolved. Resolved and Open are shares of all calls. Hit rate = Correct ÷ (Correct + Incorrect); open and void calls are excluded. Hit rates above 50% are green and below 50% are orange; the interval in the headline shows how much a small sample can swing. Columns after All split calls by call timing, the year each call was made.</p>
 <div class="pair">
 <div><h2 style="margin-top:0">Counts</h2>
 <div class="wrap"><table id="stats"></table></div><div class="wrap gap"><table id="ev"></table></div><div class="wrap gap"><table id="sd"></table></div></div>
@@ -68,8 +68,8 @@ fetch("ledger.jsonl?"+Date.now()).then(r=>r.ok?r.text():"").then(t=>{
    if(r.data.field=="Outcome"&&["Correct","Incorrect","Void"].includes(r.data.text))c.fix=r.data.text}});
  calls.forEach(c=>c.out=c.fix||c.res||"Open");
  const scored=a=>a.filter(c=>c.out=="Correct"||c.out=="Incorrect"),hits=a=>a.filter(c=>c.out=="Correct").length;
- const T=c=>c.data.timing||"New",open=a=>a.filter(c=>c.out=="Open").length;
- const views=[c=>true,c=>T(c)=="New",c=>T(c)=="Historic"],H=["All","New","Historic"];
+ const Y=c=>c.data.call_timing||"Unspecified",open=a=>a.filter(c=>c.out=="Open").length;
+ const years=[...new Set(calls.map(Y))].sort(),views=[c=>true].concat(years.map(y=>c=>Y(c)==y)),H=["All"].concat(years);
  const cnt=a=>{const s=scored(a);return s.length?`${hits(a)}/${s.length}`:"–"};
  const cls=p=>p>.5?"up":p<.5?"dn":"";
  const hr=a=>{const n=scored(a).length;if(!n)return"–";const p=hits(a)/n;return `<span class="${cls(p)}">${Math.round(100*p)}%</span>`};
@@ -85,7 +85,7 @@ fetch("ledger.jsonl?"+Date.now()).then(r=>r.ok?r.text():"").then(t=>{
   fill(id+"P",title,ks.map(k=>[esc(k),a=>hr(a.filter(c=>c.data[key]==k))]))};
  group("event","Event type","ev");group("position","Position","sd",["Long","Short"]);
  $("calls").innerHTML=calls.length?calls.slice().reverse().map(c=>{const d=c.data;
-  return `<details><summary><b>${esc(c.id)}</b>${T(c)=="Historic"?'<span class="tag Hist">HISTORIC</span>':""}<span>${esc(d.company)} · ${esc(d.asset)}</span><span>${esc(d.position)} · ${esc(d.event)}</span><span class="tag ${c.out}">${c.out.toUpperCase()}</span></summary>
+  return `<details><summary><b>${esc(c.id)}</b><span class="tag Hist">${esc(Y(c))}</span><span>${esc(d.company)} · ${esc(d.asset)}</span><span>${esc(d.position)} · ${esc(d.event)}</span><span class="tag ${c.out}">${c.out.toUpperCase()}</span></summary>
   <div class="d"><p>${esc(d.indication)} · resolves ${esc(d.resolution_date)}</p>
   ${d.notes?`<p><span class="pr">notes:</span> ${esc(d.notes)}</p>`:""}
   <p><small>logged ${esc(c.ts)} · <a href="https://github.com/${esc(c.repo)}/issues/${c.issue}">issue #${c.issue}</a> · hash ${esc(c.hash.slice(0,16))}</small></p>
