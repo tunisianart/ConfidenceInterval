@@ -13,9 +13,9 @@ body:
       value: "### New entry: fill this section. Resolution: skip it."
   - type: dropdown
     attributes:
-      label: Timing
-      description: "New = logged before the outcome is known. Historic = a past call you are logging after the fact."
-      options: [New, Historic]
+      label: Call timing
+      description: "The year you made this call."
+      options: ["2025", "2026", "2027", "2028", "2029"]
   - type: input
     attributes: {label: Company or ticker}
   - type: input
