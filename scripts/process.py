@@ -44,11 +44,11 @@ rec = {"seq": len(records) + 1, "issue": int(env["ISSUE_NUMBER"]), "repo": env["
        "user": user, "ts": env["ISSUE_CREATED"], "kind": kind}
 
 if kind == "new-call":
-    need("Timing", "Company or ticker", "Asset", "Indication", "Event type", "Position", "Resolution date")
+    need("Call timing", "Company or ticker", "Asset", "Indication", "Event type", "Position", "Resolution date")
     if "[x]" not in fields.get("Confirm", "").lower():
         out("rejected", "Confirmation box not ticked.")
     rec["id"] = f"C-{len(calls) + 1:04d}"
-    rec["data"] = {"timing": fields["Timing"], "company": fields["Company or ticker"], "asset": fields["Asset"],
+    rec["data"] = {"call_timing": fields["Call timing"], "company": fields["Company or ticker"], "asset": fields["Asset"],
                    "indication": fields["Indication"], "event": fields["Event type"],
                    "position": fields["Position"], "resolution_date": fields["Resolution date"],
                    "notes": fields.get("Notes", "")}
@@ -83,11 +83,11 @@ for r in records:
         fix[r["ref"]] = r["data"]["text"]
 with open("ledger.csv", "w", newline="") as f:
     w = csv.writer(f)
-    w.writerow(["id", "company_or_ticker", "asset", "indication", "event", "position", "timing", "called_at", "resolution_date", "outcome", "notes"])
+    w.writerow(["id", "company_or_ticker", "asset", "indication", "event", "position", "call_timing", "called_at", "resolution_date", "outcome", "notes"])
     for r in records:
         if r["kind"] == "new-call":
             d = r["data"]
-            w.writerow([r["id"], d["company"], d["asset"], d["indication"], d["event"], d["position"], d.get("timing", "New"), r["ts"],
+            w.writerow([r["id"], d["company"], d["asset"], d["indication"], d["event"], d["position"], d.get("call_timing", ""), r["ts"],
                         d["resolution_date"], fix.get(r["id"]) or res.get(r["id"], "Open"), d["notes"]])
 
 label = rec.get("id") or rec["ref"]
